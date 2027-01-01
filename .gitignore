@@ -8,3 +8,4 @@ coverage/
 remotion/out/
 remotion/public/work/
 *.log
+env.txt

@@ -7,7 +7,10 @@ const Hex = z.string().regex(/^#[0-9A-Fa-f]{6}$/);
 const FormatBudget = z.object({ minSec: z.number().positive(), maxSec: z.number().positive(), minWords: z.number().int().positive(), maxWords: z.number().int().positive() });
 
 export const BrandSchema = z.object({
-  name: z.string().min(1).max(40), handle: z.string().min(1).max(40).nullable(), tagline: z.string().min(1), cta: z.string().min(1).max(120), disclosureText: z.string().min(1),
+  name: z.string().min(1).max(40), handle: z.string().min(1).max(40).nullable(),
+  // Optional presenter image bundled from remotion/public (for example "brand/avatar.png"); absent keeps the animated host mark.
+  avatarImage: z.string().min(1).optional(),
+  tagline: z.string().min(1), cta: z.string().min(1).max(120), disclosureText: z.string().min(1),
   colors: z.object({ background: Hex, primary: Hex, accent: Hex, text: Hex, muted: Hex, success: Hex, danger: Hex }),
   fonts: z.object({ headline: z.string().min(1), body: z.string().min(1) })
 });

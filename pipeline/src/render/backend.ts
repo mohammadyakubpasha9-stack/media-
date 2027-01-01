@@ -18,9 +18,11 @@ export interface RemotionBackend {
 export function createRemotionBackend(opts: { repoRoot: string; publicDir: string }): RemotionBackend {
   let serveUrl: Promise<string> | null = null;
   const getServeUrl = (): Promise<string> => (serveUrl ??= (async () => {
-    // bundle() snapshots publicDir once; include the bundled brand fonts alongside this run's work assets.
-    const fontsDir = join(opts.repoRoot, "remotion", "public", "fonts");
-    if (existsSync(fontsDir)) cpSync(fontsDir, join(opts.publicDir, "fonts"), { recursive: true, force: true });
+    // bundle() snapshots publicDir once; include the bundled fonts and brand assets (avatar image) alongside this run's work assets.
+    for (const sub of ["fonts", "brand"]) {
+      const from = join(opts.repoRoot, "remotion", "public", sub);
+      if (existsSync(from)) cpSync(from, join(opts.publicDir, sub), { recursive: true, force: true });
+    }
     return bundle({ entryPoint: join(opts.repoRoot, "remotion", "src", "index.tsx"), publicDir: opts.publicDir, onProgress: () => undefined });
   })());
   return {
