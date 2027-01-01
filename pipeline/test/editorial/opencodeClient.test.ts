@@ -48,6 +48,15 @@ describe("OpenCodeClient", () => {
     expect(readUsage(root, "2026-12-27")).toMatchObject({ logicalCalls: 1, providerAttempts: 4 });
   });
 
+  it("runs the opencode free tier without an API key", async () => {
+    const calls: string[] = [];
+    const runner: CommandRunner = async (_cmd, args) => { calls.push(modelOf(args)); return { exitCode: 0, stdout: "{\"ok\":true,\"n\":1}", stderr: "" }; };
+    const { opts } = setup({ env: {}, runner });
+    const result = await new OpenCodeClient(opts).run({ stage: "plan", prompt: "p", input: {}, schema });
+    expect(result.tier).toBe("opencode");
+    expect(calls).toEqual(["opencode/deepseek-v4.1-flash-free"]);
+  });
+
   it("ships a JSON-only agent that denies every tool", () => {
     const agent = readFileSync(join(process.cwd(), ".opencode/agents/pipeline-json.md"), "utf8");
     expect(agent).toContain("mode: primary");
@@ -61,6 +70,7 @@ describe("OpenCodeClient", () => {
   it("passes only model-related environment variables to the opencode child", () => {
     const out = modelSubprocessEnv({ PATH: "p", OPENCODE_API_KEY: "k", ZERNIO_API_KEY: "z", TELEGRAM_BOT_TOKEN: "t", GITHUB_TOKEN: "g" });
     expect(out).toEqual({ PATH: "p", OPENCODE_API_KEY: "k" });
+    expect(modelSubprocessEnv({ PATH: "p", OPENCODE_API_KEY: "" })).toEqual({ PATH: "p" });
   });
 
   it("rejects paid or non-allowlisted models before any call", async () => {

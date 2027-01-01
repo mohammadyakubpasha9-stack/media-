@@ -7,7 +7,7 @@ import { istDay } from "../util/time";
 import { createTelegramClient, type TelegramClient } from "./telegram";
 import { createZernioClient, type AccountHealth, type ZernioAccount, type ZernioClient } from "./zernio";
 
-const REQUIRED_SECRETS = ["ZERNIO_API_KEY", "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "OPENCODE_API_KEY"] as const;
+const REQUIRED_SECRETS = ["ZERNIO_API_KEY", "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"] as const;
 const SECRET_ENV_KEYS = ["ZERNIO_API_KEY", "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "OPENCODE_API_KEY", "OPENROUTER_API_KEY", "GEMINI_API_KEY"] as const;
 const TIER_KEY_ENV: Record<TierName, string> = { opencode: "OPENCODE_API_KEY", openrouter: "OPENROUTER_API_KEY", google: "GEMINI_API_KEY" };
 const TIER_MODEL_VAR: Record<TierName, string> = { opencode: "OPENCODE_MODEL", openrouter: "OPENROUTER_MODEL", google: "GEMINI_MODEL" };
@@ -39,7 +39,9 @@ function redactSecrets(text: string, env: NodeJS.ProcessEnv): string {
 function activeModelProblems(cfg: AppConfig, env: NodeJS.ProcessEnv): string[] {
   const problems: string[] = [];
   for (const tier of new Set(cfg.models.tierOrder)) {
-    if (!env[TIER_KEY_ENV[tier]]) continue;
+    // The opencode free tier runs keyless through the CLI, so always validate its allowlist;
+    // the fallback tiers are only active (and only validated) when their key is present.
+    if (tier !== "opencode" && !env[TIER_KEY_ENV[tier]]) continue;
     const model = cfg.models.tiers[tier].model;
     const label = TIER_MODEL_VAR[tier];
     if (tier === "opencode") {

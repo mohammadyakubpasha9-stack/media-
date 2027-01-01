@@ -32,7 +32,7 @@ export function isAllowedModel(tier: TierName, model: string, cfg: ModelsConfig,
 const MODEL_ENV_ALLOWLIST = new Set(["PATH", "HOME", "USERPROFILE", "SYSTEMROOT", "COMSPEC", "TEMP", "TMP", "TMPDIR", "APPDATA", "LOCALAPPDATA", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "OPENCODE_API_KEY", "OPENROUTER_API_KEY", "GEMINI_API_KEY", "OPENCODE_MODEL", "OPENROUTER_MODEL", "GEMINI_MODEL", "OPENCODE_CONFIG", "OPENCODE_CONFIG_DIR"]);
 export function modelSubprocessEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
   const out: NodeJS.ProcessEnv = {};
-  for (const [key, value] of Object.entries(env)) if (value !== undefined && MODEL_ENV_ALLOWLIST.has(key.toUpperCase())) out[key] = value;
+  for (const [key, value] of Object.entries(env)) if (value !== undefined && value !== "" && MODEL_ENV_ALLOWLIST.has(key.toUpperCase())) out[key] = value;
   return out;
 }
 
@@ -76,7 +76,9 @@ export class OpenCodeClient {
     const available = configured.length ? await this.listAvailableModels() : new Set<string>();
     const active: Array<{ tier: TierName; model: string }> = [];
     for (const tier of this.opts.config.tierOrder) {
-      if (!this.opts.env[KEY_ENV[tier]]) continue;
+      // The opencode provider's free models run through the CLI without an API key (anonymous quota);
+      // OPENCODE_API_KEY, when set, raises that quota. The other tiers always require their key.
+      if (tier !== "opencode" && !this.opts.env[KEY_ENV[tier]]) continue;
       const model = this.opts.config.tiers[tier].model;
       if (isAllowedModel(tier, model, this.opts.config, available).ok) active.push({ tier, model });
     }

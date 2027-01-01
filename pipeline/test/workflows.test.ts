@@ -21,7 +21,7 @@ interface Workflow {
 
 const MODEL_SECRETS = ["GEMINI_API_KEY", "OPENCODE_API_KEY", "OPENROUTER_API_KEY"];
 const PUBLISH_SECRETS = ["TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "ZERNIO_API_KEY"];
-const REQUIRED_SETUP_SECRETS = ["OPENCODE_API_KEY", "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "ZERNIO_API_KEY"];
+const REQUIRED_SETUP_SECRETS = ["TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "ZERNIO_API_KEY"];
 const ALL_SETUP_SECRETS = ["GEMINI_API_KEY", "OPENCODE_API_KEY", "OPENROUTER_API_KEY", "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "ZERNIO_API_KEY"];
 
 function readRaw(name: string): string {
@@ -320,7 +320,7 @@ describe("setup.yml", () => {
 
     const validate = stepOf(wf, "setup", "Validate required secrets");
     expect(secretRefs(validate)).toEqual(REQUIRED_SETUP_SECRETS);
-    expect(validate.run).toContain("for name in ZERNIO_API_KEY TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID OPENCODE_API_KEY");
+    expect(validate.run).toContain("for name in ZERNIO_API_KEY TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID");
     expect(validate.run).toContain('if [ -z "${!name}" ]');
     expect(validate.run).toContain("exit 1");
 

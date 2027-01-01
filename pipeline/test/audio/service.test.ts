@@ -100,6 +100,20 @@ describe("audio service", () => {
     expect([...samples].every((v) => Math.abs(v) <= 0.9)).toBe(true);
   });
 
+  it("crossfades the seam when the speech tail decays far below the onset", () => {
+    const sr = 24000; const samples = new Float32Array(sr * 2);
+    for (let i = 0; i < samples.length; i++) {
+      const amp = i < 2400 ? 0.3 : i > samples.length - 2400 ? 0.012 : 0.15;
+      samples[i] = amp * Math.sin(i * 0.11);
+    }
+    const before = Math.abs(rmsDb(samples.subarray(samples.length - 2400)) - rmsDb(samples.subarray(0, 2400)));
+    expect(before).toBeGreaterThan(10);
+    matchBoundaryRms(samples, sr, 0.1, 2.5);
+    const after = Math.abs(rmsDb(samples.subarray(samples.length - 2400)) - rmsDb(samples.subarray(0, 2400)));
+    expect(after).toBeLessThanOrEqual(2.5);
+    expect([...samples].every((v) => Math.abs(v) <= 0.9)).toBe(true);
+  });
+
   it("matches the word chunking used by the timeline", () => {
     expect(chunkWords("Follow for daily AI updates.")).toEqual(["Follow for daily", "AI updates."]);
   });

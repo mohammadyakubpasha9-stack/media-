@@ -7,8 +7,10 @@ export function rmsDb(samples: Float32Array): number {
   return rms <= 1e-9 ? -120 : 20 * Math.log10(rms);
 }
 
-// Loop-seam guard: if the last window is quieter/louder than the first window by more than tolerance,
-// scale the tail (20 ms ramp, bounded gain, -1 dBFS ceiling) so the audio boundary RMS gate passes.
+// Loop-seam guard: when the first and last windows differ by more than tolerance, first try scaling the
+// tail (20 ms ramp, bounded gain, -1 dBFS ceiling). Speech endings often decay 20-30 dB below the onset,
+// which bounded gain cannot fix; then apply a symmetric equal-power crossfade between the head and tail
+// windows so both windows carry the same average energy and the seam loops without a level jump.
 export function matchBoundaryRms(samples: Float32Array, sampleRate = SAMPLE_RATE, windowSec = 0.1, toleranceDb = 2.5): { deltaDb: number; gain: number } {
   const w = Math.min(Math.floor(windowSec * sampleRate), Math.floor(samples.length / 2));
   if (w < 1) return { deltaDb: 0, gain: 1 };
@@ -18,11 +20,25 @@ export function matchBoundaryRms(samples: Float32Array, sampleRate = SAMPLE_RATE
   if (headRms <= 1e-5 || tailRms <= 1e-5) return { deltaDb: 0, gain: 1 };
   const deltaDb = 20 * Math.log10(tailRms / headRms);
   if (Math.abs(deltaDb) <= toleranceDb) return { deltaDb, gain: 1 };
-  const gain = Math.max(0.7, Math.min(1.4, headRms / tailRms));
-  const ramp = Math.min(tail.length, Math.floor(0.02 * sampleRate));
-  for (let i = 0; i < tail.length; i++) {
-    const t = ramp > 0 && i < ramp ? i / ramp : 1;
-    tail[i] = Math.max(-0.89, Math.min(0.89, (tail[i] ?? 0) * (1 + (gain - 1) * t)));
+  const clamp01 = (v: number): number => Math.max(-0.89, Math.min(0.89, v));
+  const neededGain = headRms / tailRms;
+  if (neededGain >= 0.7 && neededGain <= 1.4) {
+    const gain = neededGain;
+    const ramp = Math.min(tail.length, Math.floor(0.02 * sampleRate));
+    for (let i = 0; i < tail.length; i++) {
+      const t = ramp > 0 && i < ramp ? i / ramp : 1;
+      tail[i] = clamp01((tail[i] ?? 0) * (1 + (gain - 1) * t));
+    }
+    return { deltaDb, gain };
   }
-  return { deltaDb, gain };
+  const head = samples.slice(0, w);
+  const tailCopy = samples.slice(samples.length - w);
+  for (let i = 0; i < w; i++) {
+    const t = (i + 0.5) / w;
+    const fadeIn = Math.sin((t * Math.PI) / 2);
+    const fadeOut = Math.cos((t * Math.PI) / 2);
+    samples[i] = clamp01((head[i] ?? 0) * fadeIn + (tailCopy[i] ?? 0) * fadeOut);
+    samples[samples.length - w + i] = clamp01((tailCopy[i] ?? 0) * fadeIn + (head[i] ?? 0) * fadeOut);
+  }
+  return { deltaDb, gain: neededGain };
 }

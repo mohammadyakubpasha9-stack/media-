@@ -89,7 +89,7 @@ describe("runPreflight", () => {
     expect(result.checks).toHaveLength(1);
     expect(result.checks[0]).toMatchObject({ id: "env", ok: false });
     expect(result.checks[0]!.detail).toContain("ZERNIO_API_KEY");
-    expect(result.checks[0]!.detail).toContain("OPENCODE_API_KEY");
+    expect(result.checks[0]!.detail).not.toContain("OPENCODE_API_KEY");
     expect(JSON.stringify(result)).not.toContain(ENV.TELEGRAM_BOT_TOKEN);
     expect(h.calls).toMatchObject({ listAccounts: 0, getMe: 0, smoke: 0 });
     expect(h.calls.messages).toHaveLength(1);
