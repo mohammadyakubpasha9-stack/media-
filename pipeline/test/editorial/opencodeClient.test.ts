@@ -90,6 +90,16 @@ describe("OpenCodeClient", () => {
     await expect(noTiers.run({ stage: "plan", prompt: "p", input: {}, schema })).rejects.toBeInstanceOf(NoModelTierAvailableError);
   });
 
+  it("includes a redacted stderr snippet when a tier fails", async () => {
+    const runner: CommandRunner = async () => ({ exitCode: 1, stdout: "", stderr: "401 Unauthorized: invalid api key sk-test-value" });
+    const { opts } = setup({ env: { OPENCODE_API_KEY: "sk-test-value" }, runner });
+    const err = await new OpenCodeClient(opts).run({ stage: "plan", prompt: "p", input: {}, schema }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(AllTiersFailedError);
+    expect((err as Error).message).toContain("401 Unauthorized");
+    expect((err as Error).message).toContain("[redacted]");
+    expect((err as Error).message).not.toContain("sk-test-value");
+  });
+
   it("stops before any call when the logical cap is reached", async () => {
     let calls = 0;
     const runner: CommandRunner = async () => { calls++; return { exitCode: 0, stdout: "{\"ok\":true,\"n\":1}", stderr: "" }; };

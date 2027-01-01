@@ -84,6 +84,15 @@ export class OpenCodeClient {
     }
     return active;
   }
+  private failureSnippet(res: CommandResult): string {
+    // Short, single-line slice of the CLI's error output for diagnostics; env secret values are redacted.
+    let text = (res.stderr || res.stdout).replace(new RegExp(String.fromCharCode(27) + "\\[[0-9;]*m", "g"), " ").replace(/\s+/g, " ").trim().slice(0, 160);
+    for (const keyEnv of Object.values(KEY_ENV)) {
+      const value = this.opts.env[keyEnv];
+      if (value && value.length >= 3) text = text.split(value).join("[redacted]");
+    }
+    return text;
+  }
   async run<T>(req: { stage: string; prompt: string; input: unknown; draftId?: string; schema: z.ZodType<T> }): Promise<{ data: T; tier: TierName; model: string }> {
     const tiers = await this.resolveTiers();
     if (tiers.length === 0) throw new NoModelTierAvailableError("No allowed model tier is active (check keys, allowlists and the :free suffix)");
@@ -102,7 +111,8 @@ export class OpenCodeClient {
         if (res.exitCode !== 0) {
           const transient = isTransientFailure(res);
           this.budget.consumeProviderAttempt(req.stage, tier, model, false, (res.timedOut ? "timeout " : "") + res.stderr.slice(0, 250));
-          failures.push({ tier, model, reason: res.timedOut ? "timeout" : `exit ${res.exitCode}` });
+          const snippet = this.failureSnippet(res);
+          failures.push({ tier, model, reason: res.timedOut ? "timeout" : `exit ${res.exitCode}${snippet ? `: ${snippet}` : ""}` });
           if (transient && attempt < this.opts.config.maxAttemptsPerTier) continue;
           break;
         }
