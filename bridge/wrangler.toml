@@ -6,8 +6,8 @@ workers_dev = true
 # Replace id/preview_id with the values from `npx wrangler kv namespace create APPROVAL_KV` (and `--preview`).
 [[kv_namespaces]]
 binding = "APPROVAL_KV"
-id = "00000000000000000000000000000000"
-preview_id = "00000000000000000000000000000000"
+id = "accb60b99c834b4c96e38780ac2289f8"
+preview_id = "611af2a17df1425886305a0ecc0f1600"
 
 # Secrets are set with `npx wrangler secret put <NAME> --config bridge/wrangler.toml` (never stored here):
 # TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET, TELEGRAM_ALLOWED_USER_ID, TELEGRAM_CHAT_ID, GITHUB_REPO, GITHUB_DISPATCH_TOKEN
