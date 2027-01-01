@@ -40,5 +40,21 @@ export function matchBoundaryRms(samples: Float32Array, sampleRate = SAMPLE_RATE
     samples[i] = clamp01((head[i] ?? 0) * fadeIn + (tailCopy[i] ?? 0) * fadeOut);
     samples[samples.length - w + i] = clamp01((tailCopy[i] ?? 0) * fadeIn + (head[i] ?? 0) * fadeOut);
   }
+  // Trim any residual delta (energy unevenly distributed inside the windows) with an exact tail gain
+  // so the seam lands near 0 dB and downstream encoding shifts cannot reopen it past the QA tolerance.
+  const targetDb = Math.min(0.5, toleranceDb * 0.25);
+  for (let iter = 0; iter < 3; iter++) {
+    const h = Math.sqrt(samples.subarray(0, w).reduce((s, v) => s + v * v, 0) / w);
+    const t = Math.sqrt(samples.subarray(samples.length - w).reduce((s, v) => s + v * v, 0) / w);
+    if (h <= 1e-5 || t <= 1e-5) break;
+    if (Math.abs(20 * Math.log10(t / h)) <= targetDb) break;
+    const g = Math.max(0.2, Math.min(5, h / t));
+    const ramp = Math.min(w, Math.floor(0.02 * sampleRate));
+    const tailNow = samples.subarray(samples.length - w);
+    for (let i = 0; i < w; i++) {
+      const blend = ramp > 0 && i < ramp ? i / ramp : 1;
+      tailNow[i] = clamp01((tailNow[i] ?? 0) * (1 + (g - 1) * blend));
+    }
+  }
   return { deltaDb, gain: neededGain };
 }

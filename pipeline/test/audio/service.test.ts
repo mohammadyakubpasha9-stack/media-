@@ -114,6 +114,24 @@ describe("audio service", () => {
     expect([...samples].every((v) => Math.abs(v) <= 0.9)).toBe(true);
   });
 
+  it("trims the residual seam delta after crossfading uneven speech windows", () => {
+    const sr = 24000; const samples = new Float32Array(sr * 2);
+    for (let i = 0; i < samples.length; i++) {
+      let amp = 0.15;
+      if (i < 1200) amp = 0.15;
+      else if (i < 2400) amp = 0.35;
+      else if (i >= samples.length - 2400 && i < samples.length - 1200) amp = 0.002;
+      else if (i >= samples.length - 1200) amp = 0.02;
+      samples[i] = amp * Math.sin(i * 0.11);
+    }
+    const before = Math.abs(rmsDb(samples.subarray(samples.length - 2400)) - rmsDb(samples.subarray(0, 2400)));
+    expect(before).toBeGreaterThan(10);
+    matchBoundaryRms(samples, sr, 0.1, 2.5);
+    const after = Math.abs(rmsDb(samples.subarray(samples.length - 2400)) - rmsDb(samples.subarray(0, 2400)));
+    expect(after).toBeLessThanOrEqual(1);
+    expect([...samples].every((v) => Math.abs(v) <= 0.9)).toBe(true);
+  });
+
   it("matches the word chunking used by the timeline", () => {
     expect(chunkWords("Follow for daily AI updates.")).toEqual(["Follow for daily", "AI updates."]);
   });
