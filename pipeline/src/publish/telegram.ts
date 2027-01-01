@@ -118,7 +118,14 @@ export class TelegramClient {
         : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) };
       res = await this.fetchImpl(`${this.botPath}/${method}`, init);
     } catch (err) {
-      throw new TelegramError(method, 0, null, `Telegram ${method} network error: ${err instanceof Error ? err.message : String(err)}`);
+      // Surface only the underlying error code/name (e.g. ECONNRESET from undici), never its message,
+      // which can embed the request URL containing the bot token.
+      const cause = (err as { cause?: unknown } | null)?.cause;
+      const code = cause && typeof cause === "object" && "code" in cause && typeof (cause as { code?: unknown }).code === "string"
+        ? (cause as { code: string }).code
+        : cause instanceof Error ? cause.name : null;
+      const base = err instanceof Error ? err.message : String(err);
+      throw new TelegramError(method, 0, null, `Telegram ${method} network error: ${base}${code ? ` (${code})` : ""}`);
     }
     let json: { ok?: boolean; result?: unknown; description?: string; error_code?: number } = {};
     try { json = (await res.json()) as typeof json; } catch { /* keep defaults */ }
@@ -166,7 +173,17 @@ export class TelegramClient {
   }
 
   async getMe(): Promise<{ id: number; username?: string; is_bot: boolean }> {
-    return this.call("getMe", {});
+    // Idempotent health check: retry transport failures briefly (runner→Telegram resets are transient).
+    let lastErr: unknown;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      try { return await this.call("getMe", {}); }
+      catch (err) {
+        lastErr = err;
+        if (!(err instanceof TelegramError) || err.status !== 0 || attempt === 3) throw err;
+        await new Promise((resolve) => setTimeout(resolve, attempt === 1 ? 500 : 1500));
+      }
+    }
+    throw lastErr;
   }
 
   async setWebhook(input: { url: string; secretToken: string; allowedUpdates?: string[] }): Promise<boolean> {

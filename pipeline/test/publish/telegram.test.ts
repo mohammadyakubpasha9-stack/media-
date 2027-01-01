@@ -163,6 +163,29 @@ describe("TelegramClient", () => {
     expect((err as Error).message).not.toContain("secret-test-token");
   });
 
+  it("surfaces the network error code without leaking the token or cause message", async () => {
+    const cause = Object.assign(new Error(`connect failed https://api.telegram.org/bot${TOKEN}/getMe`), { code: "ECONNRESET" });
+    const fetchImpl = (async () => { throw Object.assign(new Error("fetch failed"), { cause }); }) as unknown as typeof fetch;
+    const client = new TelegramClient({ token: TOKEN, fetchImpl });
+    const err = await client.getMe().catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(TelegramError);
+    expect((err as Error).message).toContain("Telegram getMe network error: fetch failed (ECONNRESET)");
+    expect((err as Error).message).not.toContain(TOKEN);
+    expect((err as Error).message).not.toContain("connect failed");
+  });
+
+  it("retries getMe after a transient network failure", async () => {
+    let calls = 0;
+    const fetchImpl = (async () => {
+      calls += 1;
+      if (calls === 1) throw Object.assign(new Error("fetch failed"), { cause: Object.assign(new Error("reset"), { code: "ECONNRESET" }) });
+      return new Response(JSON.stringify({ ok: true, result: { id: 99, is_bot: true, username: "ai_brief_bot" } }), { status: 200, headers: { "content-type": "application/json" } });
+    }) as unknown as typeof fetch;
+    const client = new TelegramClient({ token: TOKEN, fetchImpl });
+    expect(await client.getMe()).toMatchObject({ id: 99, is_bot: true });
+    expect(calls).toBe(2);
+  });
+
   it("calls answerCallbackQuery, getMe and setWebhook with the documented payloads", async () => {
     const { fetchImpl, calls } = fakeTelegram((call) => {
       if (call.url.endsWith("/getMe")) return { body: { ok: true, result: { id: 99, is_bot: true, username: "ai_brief_bot" } } };
